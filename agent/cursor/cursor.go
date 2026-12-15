@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,6 +69,17 @@ type providerOpts struct {
 }
 
 func (a *Adapter) Events(_ context.Context, path string) ([]models.PromptEvent, error) {
+	// Cursor's state DB can exist before SQLite has written its header, and the
+	// collector polls on a timer. Report "nothing yet" rather than an error so a
+	// half-created file does not look like corruption.
+	ready, err := isSQLiteFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if !ready {
+		return nil, nil
+	}
+
 	db, err := sql.Open("sqlite", path+"?mode=ro")
 	if err != nil {
 		return nil, err
@@ -340,4 +352,25 @@ func cursorBase() (string, bool) {
 		return "", false
 	}
 	return filepath.Join(dir, "Cursor"), true
+}
+
+// sqliteMagic is the 16-byte header string every SQLite database begins with.
+const sqliteMagic = "SQLite format 3\x00"
+
+// isSQLiteFile reports whether path is long enough to be a SQLite database and
+// carries its header. A missing file is still an error.
+func isSQLiteFile(path string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }()
+
+	buf := make([]byte, len(sqliteMagic))
+	n, err := io.ReadFull(f, buf)
+	if err != nil && n < len(sqliteMagic) {
+		// Shorter than a header: created but not yet populated.
+		return false, nil
+	}
+	return string(buf) == sqliteMagic, nil
 }

@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -39,6 +40,13 @@ func (a *Adapter) Events(_ context.Context, path string) ([]models.PromptEvent, 
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+
+	// Gemini creates logs.json before writing to it, and rewrites it whole.
+	// Treating "not yet written" as an error makes the collector drop the file
+	// on every poll until the agent happens to flush.
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
 	}
 
 	var entries []logEntry
