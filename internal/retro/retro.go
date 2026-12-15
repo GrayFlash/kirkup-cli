@@ -11,15 +11,20 @@ import (
 
 // Summary holds all aggregated data for a retrospective period.
 type Summary struct {
-	From          time.Time
-	To            time.Time
-	Projects      []ProjectStat
-	Categories    []CategoryStat
-	Agents        []AgentStat
-	Daily         []DayStat
-	TotalPrompts  int
-	TotalSessions int
-	TotalEstTime  time.Duration
+	From       time.Time
+	To         time.Time
+	Projects   []ProjectStat
+	Categories []CategoryStat
+	Agents     []AgentStat
+	Actors     []ActorStat
+	Machines   []MachineStat
+	// ClassifiedPrompts is how many prompts carried at least one category.
+	// Percentages in Categories are shares of that subset, not of all prompts.
+	ClassifiedPrompts int
+	Daily             []DayStat
+	TotalPrompts      int
+	TotalSessions     int
+	TotalEstTime      time.Duration
 }
 
 type ProjectStat struct {
@@ -39,6 +44,18 @@ type CategoryStat struct {
 	Category string
 	Count    int
 	Percent  float64
+}
+
+type ActorStat struct {
+	Actor   string
+	Count   int
+	Percent float64
+}
+
+type MachineStat struct {
+	Machine string
+	Count   int
+	Percent float64
 }
 
 type AgentStat struct {
@@ -142,6 +159,11 @@ func Aggregate(ctx context.Context, s store.Store, from, to time.Time, project s
 			catCounts[cat]++
 		}
 	}
+	for _, cats := range catByEvent {
+		if len(cats) > 0 {
+			sum.ClassifiedPrompts++
+		}
+	}
 	totalCat := 0
 	for _, n := range catCounts {
 		totalCat += n
@@ -169,6 +191,43 @@ func Aggregate(ctx context.Context, s store.Store, from, to time.Time, project s
 	sort.Slice(sum.Agents, func(i, j int) bool {
 		return sum.Agents[i].Count > sum.Agents[j].Count
 	})
+
+	// -- Actors --
+	actorCounts := make(map[string]int)
+	for _, e := range events {
+		actor := e.Actor
+		if actor == "" {
+			actor = "unattributed"
+		}
+		actorCounts[actor]++
+	}
+	// A single bucket says nothing worth a chart.
+	if len(actorCounts) > 1 {
+		for actor, n := range actorCounts {
+			pct := float64(n) / float64(len(events)) * 100
+			sum.Actors = append(sum.Actors, ActorStat{Actor: actor, Count: n, Percent: pct})
+		}
+		sort.Slice(sum.Actors, func(i, j int) bool {
+			return sum.Actors[i].Count > sum.Actors[j].Count
+		})
+	}
+
+	// -- Machines --
+	machineCounts := make(map[string]int)
+	for _, e := range events {
+		if e.Machine != "" {
+			machineCounts[e.Machine]++
+		}
+	}
+	if len(machineCounts) > 1 {
+		for m, n := range machineCounts {
+			pct := float64(n) / float64(len(events)) * 100
+			sum.Machines = append(sum.Machines, MachineStat{Machine: m, Count: n, Percent: pct})
+		}
+		sort.Slice(sum.Machines, func(i, j int) bool {
+			return sum.Machines[i].Count > sum.Machines[j].Count
+		})
+	}
 
 	// -- Daily activity + context switches --
 	sum.Daily = dailyStats(events, from, to)
