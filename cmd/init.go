@@ -9,9 +9,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
-	agentclaude "github.com/GrayFlash/kirkup-cli/agent/claude"
-	agentcursor "github.com/GrayFlash/kirkup-cli/agent/cursor"
-	agentgemini "github.com/GrayFlash/kirkup-cli/agent/gemini"
 	"github.com/GrayFlash/kirkup-cli/store/sqlite"
 )
 
@@ -62,11 +59,7 @@ func runInit(_ *cobra.Command, _ []string) error {
 	fmt.Printf("initialised database:  %s\n", dbPath)
 
 	// -- Agent detection --
-	registry := agent.NewRegistry(
-		agentgemini.New(),
-		agentcursor.New(),
-		agentclaude.New(),
-	)
+	registry := agent.DefaultRegistry()
 
 	fmt.Println()
 	fmt.Println("agents:")

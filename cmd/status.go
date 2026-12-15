@@ -8,9 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
-	agentclaude "github.com/GrayFlash/kirkup-cli/agent/claude"
-	agentcursor "github.com/GrayFlash/kirkup-cli/agent/cursor"
-	agentgemini "github.com/GrayFlash/kirkup-cli/agent/gemini"
 	"github.com/GrayFlash/kirkup-cli/store"
 )
 
@@ -34,11 +31,7 @@ func runStatus(_ *cobra.Command, _ []string) error {
 	}
 
 	// Agent detection
-	registry := agent.NewRegistry(
-		agentgemini.New(),
-		agentcursor.New(),
-		agentclaude.New(),
-	)
+	registry := agent.DefaultRegistry()
 	fmt.Println()
 	fmt.Println("agents:")
 	for _, a := range registry.All() {

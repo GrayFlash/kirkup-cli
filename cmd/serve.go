@@ -9,9 +9,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
-	agentclaude "github.com/GrayFlash/kirkup-cli/agent/claude"
-	agentcursor "github.com/GrayFlash/kirkup-cli/agent/cursor"
-	agentgemini "github.com/GrayFlash/kirkup-cli/agent/gemini"
 	"github.com/GrayFlash/kirkup-cli/collector"
 )
 
@@ -38,11 +35,7 @@ func runServe(_ *cobra.Command, _ []string) error {
 	}
 	defer func() { _ = s.Close() }()
 
-	registry := agent.NewRegistry(
-		agentgemini.New(),
-		agentcursor.New(),
-		agentclaude.New(),
-	)
+	registry := agent.DefaultRegistry()
 
 	level := slog.LevelInfo
 	if cfg.Daemon.LogLevel == "debug" {

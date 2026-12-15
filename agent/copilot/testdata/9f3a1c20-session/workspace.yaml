@@ -1,0 +1,4 @@
+cwd: /home/dev/api
+git_root: /home/dev/api
+repository: github.com/dev/api
+branch: feat/retries
