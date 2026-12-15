@@ -35,6 +35,15 @@ projects: []
 #       paths:
 #         - ~/work/my-project
 
+# OTLP receiver — accepts OpenTelemetry GenAI signals from agents on any machine.
+# Point an agent at it with:
+#   OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://<host>:4318
+receivers:
+  otlp:
+    enabled: false
+    listen: 127.0.0.1:4318
+
 # Classification
 classifier:
   mode: rules             # rules, llm, or both
