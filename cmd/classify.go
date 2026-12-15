@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	classifyReclassify   bool
-	classifyMode         string
-	classifyReconfigure  bool
+	classifyReclassify  bool
+	classifyMode        string
+	classifyReconfigure bool
 )
 
 var classifyCmd = &cobra.Command{
