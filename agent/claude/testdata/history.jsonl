@@ -1,0 +1,5 @@
+{"display":"fix the reconnect test","timestamp":1765766400000,"project":"/home/dev/api","sessionId":"gone-session"}
+{"display":"this one still has a transcript","timestamp":1765766460000,"project":"/home/dev/api","sessionId":"live-session"}
+{"display":"look at this output: [Pasted text #1 +3 lines]","timestamp":1765766520000,"project":"/home/dev/api","sessionId":"gone-session","pastedContents":{"1":{"id":1,"type":"text","content":"go: warning: \"all\" matched no packages"}}}
+{"display":"<local-command-stdout>Login successful</local-command-stdout>","timestamp":1765766580000,"project":"/home/dev/api","sessionId":"gone-session"}
+{"display":"no timestamp at all","timestamp":0,"project":"/home/dev/api","sessionId":"gone-session"}

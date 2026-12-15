@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -40,6 +41,13 @@ func (a *Adapter) Events(ctx context.Context, path string) ([]models.PromptEvent
 		return nil, err
 	}
 
+	// Gemini creates logs.json before writing to it, and rewrites it whole.
+	// Treating "not yet written" as an error makes the collector drop the file
+	// on every poll until the agent happens to flush.
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
+	}
+
 	var log struct {
 		Entries []logEntry `json:"entries"`
 	}
@@ -65,6 +73,7 @@ func (a *Adapter) Events(ctx context.Context, path string) ([]models.PromptEvent
 		}
 		events = append(events, models.PromptEvent{
 			Agent:      "gemini-cli",
+			Actor:      models.ActorHuman,
 			Timestamp:  ts,
 			Prompt:     e.Content,
 			WorkingDir: cwd,

@@ -9,6 +9,8 @@ import (
 
 	"github.com/GrayFlash/kirkup-cli/agent"
 	"github.com/GrayFlash/kirkup-cli/agent/claude"
+	"github.com/GrayFlash/kirkup-cli/agent/codex"
+	"github.com/GrayFlash/kirkup-cli/agent/copilot"
 	"github.com/GrayFlash/kirkup-cli/agent/cursor"
 	"github.com/GrayFlash/kirkup-cli/agent/gemini"
 	"github.com/GrayFlash/kirkup-cli/agent/generic"
@@ -26,6 +28,8 @@ func newAgentRegistry(cfg *config.Config) *agent.Registry {
 		"gemini-cli":  func() agent.Adapter { return gemini.New() },
 		"cursor":      func() agent.Adapter { return cursor.New() },
 		"claude-code": func() agent.Adapter { return claude.New() },
+		"codex-cli":   func() agent.Adapter { return codex.New() },
+		"copilot-cli": func() agent.Adapter { return copilot.New() },
 	}
 
 	for name, factory := range builtins {

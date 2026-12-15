@@ -1,0 +1,9 @@
+{"type":"session.start","id":"e1","parentId":null,"timestamp":"2026-12-02T10:00:00.120Z","data":{"sessionId":"9f3a1c20-4d7e-4b11-9c3f-2b7a51e0d9aa","copilotVersion":"0.8.2","selectedModel":"gpt-5","context":{"cwd":"/home/dev/api","git_root":"/home/dev/api","branch":"feat/retries"}}}
+{"type":"user.message","id":"e2","parentId":"e1","timestamp":"2026-12-02T10:00:12.000Z","data":{"content":"why does the health check flap?","attachments":[]}}
+{"type":"assistant.turn_start","id":"e3","parentId":"e2","timestamp":"2026-12-02T10:00:12.500Z","data":{}}
+{"type":"assistant.message","id":"e4","parentId":"e2","timestamp":"2026-12-02T10:00:20.000Z","data":{"content":"Looking into it.","toolRequests":[]}}
+{"type":"tool.execution_start","id":"e5","parentId":"e4","timestamp":"2026-12-02T10:00:21.000Z","data":{"tool":"bash"}}
+{"type":"tool.execution_complete","id":"e6","parentId":"e5","timestamp":"2026-12-02T10:00:23.000Z","data":{"exitCode":0}}
+{"type":"user.message","id":"e7","parentId":"e6","timestamp":"2026-12-02T10:01:05.000Z","data":{"content":"  raise the timeout to 5s  ","attachments":["src/health.go"]}}
+{"type":"user.message","id":"e8","parentId":"e7","timestamp":"2026-12-02T10:01:30.000Z","data":{"content":"   "}}
+{"type":"session.shutdown","id":"e9","parentId":"e8","timestamp":"2026-12-02T10:02:00.000Z","data":{}}
