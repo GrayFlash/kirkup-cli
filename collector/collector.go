@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
+	"github.com/GrayFlash/kirkup-cli/agent/claude"
 	"github.com/GrayFlash/kirkup-cli/config"
 	"github.com/GrayFlash/kirkup-cli/models"
 	"github.com/GrayFlash/kirkup-cli/store"
@@ -21,14 +21,14 @@ import (
 
 // Collector watches agent log files and writes new prompt events to the store.
 type Collector struct {
-	agents  *agent.Registry
-	store   store.Store
-	cfg     *config.Config
-	log     *slog.Logger
-	seen    map[string]struct{}
-	mu      sync.Mutex
-	cancel  context.CancelFunc
-	done    chan struct{}
+	agents *agent.Registry
+	store  store.Store
+	cfg    *config.Config
+	log    *slog.Logger
+	seen   map[string]struct{}
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 // New creates a Collector. Call Start to begin watching.
@@ -114,6 +114,13 @@ func (c *Collector) Stop() {
 	<-c.done
 }
 
+// Ingest stores events that arrived from outside the file watchers, applying
+// the same deduplication, git enrichment, and project resolution.
+func (c *Collector) Ingest(ctx context.Context, events []models.PromptEvent) error {
+	c.storeEvents(ctx, events)
+	return nil
+}
+
 // scanAll expands all globs and processes each matching file.
 func (c *Collector) scanAll(ctx context.Context, globs []globEntry) {
 	for _, g := range globs {
@@ -152,6 +159,11 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 		return
 	}
 
+	c.storeEvents(ctx, events)
+}
+
+// storeEvents enriches and persists events, skipping ones already seen.
+func (c *Collector) storeEvents(ctx context.Context, events []models.PromptEvent) {
 	for i := range events {
 		e := &events[i]
 
@@ -169,13 +181,15 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 			continue
 		}
 
-		// Enrich with git context if we have a working directory.
+		// Enrich with git context if we have a working directory. The remote is
+		// a property of the directory, but the branch is a property of the
+		// moment — so it is only filled in for sources that observed it.
 		if e.WorkingDir != "" && (e.GitRemote == "" || e.GitBranch == "") {
 			gi := GitContext(e.WorkingDir)
 			if e.GitRemote == "" {
 				e.GitRemote = gi.Remote
 			}
-			if e.GitBranch == "" {
+			if e.GitBranch == "" && e.RawSource != claude.SourceHistory {
 				e.GitBranch = gi.Branch
 			}
 		}

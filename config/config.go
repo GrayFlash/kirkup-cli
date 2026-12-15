@@ -15,6 +15,7 @@ type Config struct {
 	Projects   []ProjectConfig        `yaml:"projects"`
 	Sessions   SessionsConfig         `yaml:"sessions"`
 	Classifier ClassifierConfig       `yaml:"classifier"`
+	Receivers  ReceiverConfig         `yaml:"receivers"`
 }
 
 type ClassifierConfig struct {
@@ -56,6 +57,15 @@ type SQLiteConfig struct {
 type AgentConfig struct {
 	Enabled  bool     `yaml:"enabled"`
 	LogPaths []string `yaml:"log_paths"`
+}
+
+type ReceiverConfig struct {
+	OTLP OTLPConfig `yaml:"otlp"`
+}
+
+type OTLPConfig struct {
+	Enabled bool   `yaml:"enabled"`
+	Listen  string `yaml:"listen"`
 }
 
 type DaemonConfig struct {
@@ -100,6 +110,12 @@ func defaults() *Config {
 		},
 		Sessions: SessionsConfig{
 			GapThresholdMinutes: 30,
+		},
+		Receivers: ReceiverConfig{
+			OTLP: OTLPConfig{
+				Enabled: false,
+				Listen:  "127.0.0.1:4318",
+			},
 		},
 	}
 }

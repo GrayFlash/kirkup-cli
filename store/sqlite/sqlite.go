@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS prompt_events (
 	id          TEXT PRIMARY KEY,
 	timestamp   DATETIME NOT NULL,
 	agent       TEXT NOT NULL,
+	actor       TEXT NOT NULL DEFAULT '',
+	machine     TEXT NOT NULL DEFAULT '',
 	session_id  TEXT,
 	prompt      TEXT NOT NULL,
 	project     TEXT,
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS prompt_events (
 CREATE INDEX IF NOT EXISTS idx_prompt_events_timestamp ON prompt_events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_prompt_events_agent     ON prompt_events(agent);
 CREATE INDEX IF NOT EXISTS idx_prompt_events_project   ON prompt_events(project);
+CREATE INDEX IF NOT EXISTS idx_prompt_events_actor     ON prompt_events(actor);
+CREATE INDEX IF NOT EXISTS idx_prompt_events_machine   ON prompt_events(machine);
 
 CREATE TABLE IF NOT EXISTS classifications (
 	id              TEXT PRIMARY KEY,
@@ -84,9 +88,50 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
-func (s *Store) Migrate(_ context.Context) error {
-	_, err := s.db.Exec(schema)
-	return err
+func (s *Store) Migrate(ctx context.Context) error {
+	if _, err := s.db.Exec(schema); err != nil {
+		return err
+	}
+	return s.addMissingColumns(ctx)
+}
+
+// addMissingColumns brings databases created before a column existed up to date.
+func (s *Store) addMissingColumns(ctx context.Context) error {
+	added := map[string]string{
+		"actor":   "TEXT NOT NULL DEFAULT ''",
+		"machine": "TEXT NOT NULL DEFAULT ''",
+	}
+
+	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(prompt_events)`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var (
+			cid        int
+			name, typ  string
+			notNull    int
+			defaultVal sql.NullString
+			pk         int
+		)
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &defaultVal, &pk); err != nil {
+			return err
+		}
+		delete(added, name)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for col, typ := range added {
+		if _, err := s.db.ExecContext(ctx,
+			fmt.Sprintf(`ALTER TABLE prompt_events ADD COLUMN %s %s`, col, typ)); err != nil {
+			return fmt.Errorf("add column %s: %w", col, err)
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() error {
@@ -104,16 +149,16 @@ func (s *Store) InsertPromptEvent(ctx context.Context, e *models.PromptEvent) er
 	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT OR IGNORE INTO prompt_events
-		 (id, timestamp, agent, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.ID, e.Timestamp.UTC(), e.Agent, e.SessionID, e.Prompt,
+		 (id, timestamp, agent, actor, machine, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.ID, e.Timestamp.UTC(), e.Agent, e.Actor, e.Machine, e.SessionID, e.Prompt,
 		e.Project, e.GitBranch, e.GitRemote, e.WorkingDir, e.RawSource, e.CreatedAt.UTC(),
 	)
 	return err
 }
 
 func (s *Store) QueryPromptEvents(ctx context.Context, f store.EventFilter) ([]models.PromptEvent, error) {
-	query := `SELECT id, timestamp, agent, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at
+	query := `SELECT id, timestamp, agent, actor, machine, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at
 	          FROM prompt_events WHERE 1=1`
 	var args []any
 
@@ -149,7 +194,7 @@ func (s *Store) QueryPromptEvents(ctx context.Context, f store.EventFilter) ([]m
 	for rows.Next() {
 		var e models.PromptEvent
 		if err := rows.Scan(
-			&e.ID, &e.Timestamp, &e.Agent, &e.SessionID, &e.Prompt,
+			&e.ID, &e.Timestamp, &e.Agent, &e.Actor, &e.Machine, &e.SessionID, &e.Prompt,
 			&e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -177,7 +222,7 @@ func (s *Store) InsertClassification(ctx context.Context, c *models.Classificati
 }
 
 func (s *Store) GetUnclassified(ctx context.Context, limit int) ([]models.PromptEvent, error) {
-	query := `SELECT id, timestamp, agent, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at
+	query := `SELECT id, timestamp, agent, actor, machine, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at
 	          FROM prompt_events
 	          WHERE id NOT IN (SELECT DISTINCT prompt_event_id FROM classifications)
 	          ORDER BY timestamp DESC`
@@ -197,7 +242,7 @@ func (s *Store) GetUnclassified(ctx context.Context, limit int) ([]models.Prompt
 	for rows.Next() {
 		var e models.PromptEvent
 		if err := rows.Scan(
-			&e.ID, &e.Timestamp, &e.Agent, &e.SessionID, &e.Prompt,
+			&e.ID, &e.Timestamp, &e.Agent, &e.Actor, &e.Machine, &e.SessionID, &e.Prompt,
 			&e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt,
 		); err != nil {
 			return nil, err

@@ -5,9 +5,6 @@ store:
   driver: sqlite
   sqlite:
     path: ~/.kirkup/kirkup.db
-  # Postgres (uncomment to use instead of SQLite)
-  # postgres:
-  #   dsn: postgres://user:pass@localhost:5432/kirkup?sslmode=disable
 
 # Agent log sources — kirkup auto-detects installed agents.
 # Override log paths here only if your setup is non-standard.
@@ -21,6 +18,15 @@ agents:
   # claude-code:
   #   enabled: true
   #   log_paths: []
+
+# OTLP receiver — accepts OpenTelemetry GenAI signals from agents on any machine.
+# Point an agent at it with:
+#   OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://<host>:4318
+receivers:
+  otlp:
+    enabled: false
+    listen: 127.0.0.1:4318
 
 # Project mapping — optional but recommended.
 # Maps git remotes or working directories to friendly project names.

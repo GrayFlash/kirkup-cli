@@ -5,11 +5,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
 	"github.com/GrayFlash/kirkup-cli/collector"
+	"github.com/GrayFlash/kirkup-cli/receiver/otlp"
 )
 
 var serveCmd = &cobra.Command{
@@ -47,6 +49,21 @@ func runServe(_ *cobra.Command, _ []string) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+
+	if cfg.Receivers.OTLP.Enabled {
+		srv := otlp.NewServer(cfg.Receivers.OTLP.Listen, c, log)
+		go func() {
+			log.Info("otlp receiver listening", "addr", srv.Addr())
+			if err := srv.ListenAndServe(); err != nil {
+				log.Error("otlp receiver", "err", err)
+			}
+		}()
+		defer func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(shutdownCtx)
+		}()
+	}
 
 	return c.Start(ctx)
 }
