@@ -25,6 +25,8 @@ func Render(w io.Writer, s *Summary) error {
 	renderProjects(ew, s)
 	renderCategories(ew, s)
 	renderAgents(ew, s)
+	renderActors(ew, s)
+	renderMachines(ew, s)
 	renderContextSwitches(ew, s)
 	renderDailyActivity(ew, s)
 	return ew.err
@@ -87,7 +89,12 @@ func renderCategories(ew *errWriter, s *Summary) {
 	if len(s.Categories) == 0 {
 		return
 	}
-	ew.println(" By Category")
+	if s.TotalPrompts > 0 && s.ClassifiedPrompts < s.TotalPrompts {
+		coverage := float64(s.ClassifiedPrompts) / float64(s.TotalPrompts) * 100
+		ew.printf(" By Category  (of the %.0f%% of prompts that matched a rule)\n", coverage)
+	} else {
+		ew.println(" By Category")
+	}
 	ew.println(separator)
 	for _, c := range s.Categories {
 		ew.printf(" %-16s %s  %.0f%%\n", c.Category, bar(c.Percent), c.Percent)
@@ -103,6 +110,36 @@ func renderAgents(ew *errWriter, s *Summary) {
 	ew.println(separator)
 	for _, a := range s.Agents {
 		ew.printf(" %-16s %s  %.0f%%\n", a.Agent, bar(a.Percent), a.Percent)
+	}
+	ew.println()
+}
+
+func renderActors(ew *errWriter, s *Summary) {
+	if len(s.Actors) == 0 {
+		return
+	}
+	ew.println(" By Actor")
+	ew.println(separator)
+	for _, a := range s.Actors {
+		ew.printf(" %-16s %s  %.0f%%  (%d)\n", a.Actor, bar(a.Percent), a.Percent, a.Count)
+	}
+	ew.println()
+}
+
+func renderMachines(ew *errWriter, s *Summary) {
+	if len(s.Machines) == 0 {
+		return
+	}
+	ew.println(" By Machine")
+	ew.println(separator)
+	width := 16
+	for _, m := range s.Machines {
+		if len(m.Machine) > width {
+			width = len(m.Machine)
+		}
+	}
+	for _, m := range s.Machines {
+		ew.printf(" %-*s %s  %.0f%%  (%d)\n", width, m.Machine, bar(m.Percent), m.Percent, m.Count)
 	}
 	ew.println()
 }
