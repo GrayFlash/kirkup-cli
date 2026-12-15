@@ -6,6 +6,8 @@ type PromptEvent struct {
 	ID         string
 	Timestamp  time.Time
 	Agent      string
+	Actor      string
+	Machine    string
 	SessionID  string
 	Prompt     string
 	Project    string
@@ -15,3 +17,9 @@ type PromptEvent struct {
 	RawSource  string
 	CreatedAt  time.Time
 }
+
+// Actor values describing who initiated a prompt.
+const (
+	ActorHuman = "human"
+	ActorAgent = "agent"
+)

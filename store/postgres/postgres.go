@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS prompt_events (
 	id          TEXT PRIMARY KEY,
 	timestamp   TIMESTAMP NOT NULL,
 	agent       TEXT NOT NULL,
+	actor       TEXT NOT NULL DEFAULT '',
+	machine     TEXT NOT NULL DEFAULT '',
 	session_id  TEXT,
 	prompt      TEXT NOT NULL,
 	project     TEXT,
@@ -35,6 +37,8 @@ CREATE TABLE IF NOT EXISTS prompt_events (
 CREATE INDEX IF NOT EXISTS idx_prompt_events_timestamp ON prompt_events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_prompt_events_agent     ON prompt_events(agent);
 CREATE INDEX IF NOT EXISTS idx_prompt_events_project   ON prompt_events(project);
+CREATE INDEX IF NOT EXISTS idx_prompt_events_actor     ON prompt_events(actor);
+CREATE INDEX IF NOT EXISTS idx_prompt_events_machine   ON prompt_events(machine);
 
 CREATE TABLE IF NOT EXISTS classifications (
 	id              TEXT PRIMARY KEY,
@@ -99,16 +103,16 @@ func (s *Store) InsertPromptEvent(ctx context.Context, e *models.PromptEvent) er
 	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO prompt_events
-		 (id, timestamp, agent, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		 (id, timestamp, agent, actor, machine, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		 ON CONFLICT DO NOTHING`,
-		e.ID, e.Timestamp, e.Agent, e.SessionID, e.Prompt, e.Project, e.GitBranch, e.GitRemote, e.WorkingDir, e.RawSource, e.CreatedAt,
+		e.ID, e.Timestamp, e.Agent, e.Actor, e.Machine, e.SessionID, e.Prompt, e.Project, e.GitBranch, e.GitRemote, e.WorkingDir, e.RawSource, e.CreatedAt,
 	)
 	return err
 }
 
 func (s *Store) QueryPromptEvents(ctx context.Context, f store.EventFilter) ([]models.PromptEvent, error) {
-	query := `SELECT id, timestamp, agent, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at 
+	query := `SELECT id, timestamp, agent, actor, machine, session_id, prompt, project, git_branch, git_remote, working_dir, raw_source, created_at 
 	          FROM prompt_events WHERE 1=1`
 	var args []any
 	i := 1
@@ -149,7 +153,7 @@ func (s *Store) QueryPromptEvents(ctx context.Context, f store.EventFilter) ([]m
 	var events []models.PromptEvent
 	for rows.Next() {
 		var e models.PromptEvent
-		if err := rows.Scan(&e.ID, &e.Timestamp, &e.Agent, &e.SessionID, &e.Prompt, &e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Timestamp, &e.Agent, &e.Actor, &e.Machine, &e.SessionID, &e.Prompt, &e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt); err != nil {
 			return nil, err
 		}
 		events = append(events, e)
@@ -236,7 +240,7 @@ func (s *Store) QueryClassifications(ctx context.Context, eventIDs []string) ([]
 }
 
 func (s *Store) GetUnclassified(ctx context.Context, limit int) ([]models.PromptEvent, error) {
-	query := `SELECT e.id, e.timestamp, e.agent, e.session_id, e.prompt, e.project, e.git_branch, e.git_remote, e.working_dir, e.raw_source, e.created_at
+	query := `SELECT e.id, e.timestamp, e.agent, e.actor, e.machine, e.session_id, e.prompt, e.project, e.git_branch, e.git_remote, e.working_dir, e.raw_source, e.created_at
 	          FROM prompt_events e
 	          LEFT JOIN classifications c ON e.id = c.prompt_event_id
 	          WHERE c.id IS NULL
@@ -256,7 +260,7 @@ func (s *Store) GetUnclassified(ctx context.Context, limit int) ([]models.Prompt
 	var events []models.PromptEvent
 	for rows.Next() {
 		var e models.PromptEvent
-		if err := rows.Scan(&e.ID, &e.Timestamp, &e.Agent, &e.SessionID, &e.Prompt, &e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Timestamp, &e.Agent, &e.Actor, &e.Machine, &e.SessionID, &e.Prompt, &e.Project, &e.GitBranch, &e.GitRemote, &e.WorkingDir, &e.RawSource, &e.CreatedAt); err != nil {
 			return nil, err
 		}
 		events = append(events, e)
