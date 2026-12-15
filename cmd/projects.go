@@ -7,8 +7,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-
-	)
+)
 
 var projectsCmd = &cobra.Command{
 	Use:   "projects",
