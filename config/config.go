@@ -17,6 +17,16 @@ type Config struct {
 	Classifier ClassifierConfig       `yaml:"classifier"`
 	Privacy    PrivacyConfig          `yaml:"privacy"`
 	Retro      RetroConfig            `yaml:"retro"`
+	Receivers  ReceiverConfig         `yaml:"receivers"`
+}
+
+type ReceiverConfig struct {
+	OTLP OTLPConfig `yaml:"otlp"`
+}
+
+type OTLPConfig struct {
+	Enabled bool   `yaml:"enabled"`
+	Listen  string `yaml:"listen"`
 }
 
 type RetroConfig struct {
@@ -146,6 +156,12 @@ func Load(path string) (*Config, error) {
 
 func defaults() *Config {
 	return &Config{
+		Receivers: ReceiverConfig{
+			OTLP: OTLPConfig{
+				Enabled: false,
+				Listen:  "127.0.0.1:4318",
+			},
+		},
 		Store: StoreConfig{
 			Driver: "sqlite",
 			SQLite: SQLiteConfig{

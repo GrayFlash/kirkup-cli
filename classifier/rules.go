@@ -119,6 +119,18 @@ var defaultRules = []rawRule{
 		Priority: 9,
 	},
 	{
+		Category: "version-control",
+		Keywords: []string{"git ", "commit", "rebase", "cherry-pick", "stash", "gitignore"},
+		Patterns: []string{`\bamend\b`, `\bbranch(es)?\b`, `\bmerge\b`, `\bcheckout\b`, `\bpush\b`, `\bgit\b`},
+		Priority: 9,
+	},
+	{
+		Category: "environment",
+		Keywords: []string{"zshrc", "bashrc", "dotfile", "homebrew", "pacman", "install", "go mod init", "shell config", "environment variable", "insert mode", "normal mode"},
+		Patterns: []string{`\bbrew\b`, `\bapt\b`, `\bnvm\b`, `\bset ?up\b`, `\bnvim\b`, `\bvim\b`},
+		Priority: 8,
+	},
+	{
 		Category: "refactoring",
 		Keywords: []string{"refactor", "extract", "rename", "restructure", "clean up", "cleanup", "reorganize", "simplify", "decouple", "move"},
 		Patterns: []string{`(?i)refactor.*to`, `(?i)extract.*method`},
@@ -150,9 +162,28 @@ var defaultRules = []rawRule{
 		Priority: 3,
 	},
 	{
+		Category: "verification",
+		Keywords: []string{"verify", "validate", "make sure", "sanity check", "double check", "does it work", "confirm"},
+		Patterns: []string{`\bcheck\b`},
+		Priority: 4,
+	},
+	{
 		Category: "coding",
 		Keywords: []string{"implement", "create", "build", "add feature", "write", "add", "generate", "make"},
 		Priority: 1,
+	},
+	// Continuations carry no intent of their own — they inherit it from the
+	// previous turn. Classifying them keeps them out of the unclassified
+	// bucket, where they would look like a gap in the rules.
+	{
+		Category: "follow-up",
+		Patterns: []string{
+			`^(yes|yep|yeah|no|nope|ok|okay|sure|thanks|ty|exit|stop|done|next|continue|proceed)\b.{0,40}$`,
+			`^(go ahead|do it|carry on|keep going|try again|same|agreed|correct|right)\b.{0,40}$`,
+			`^(which one|why not|and\b|also\b|but\b|then\b).{0,40}$`,
+			`^.{0,30}\?$`,
+		},
+		Priority: 0,
 	},
 }
 

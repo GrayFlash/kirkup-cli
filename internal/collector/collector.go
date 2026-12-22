@@ -14,6 +14,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/GrayFlash/kirkup-cli/agent"
+	"github.com/GrayFlash/kirkup-cli/agent/claude"
 	"github.com/GrayFlash/kirkup-cli/config"
 	kctx "github.com/GrayFlash/kirkup-cli/internal/context"
 	"github.com/GrayFlash/kirkup-cli/models"
@@ -261,6 +262,24 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 	c.fileState[path] = info.ModTime()
 	c.mu.Unlock()
 
+	// Errors are logged inside storeEvents; the next poll re-reads this file.
+	_ = c.storeEvents(ctx, events)
+}
+
+// Ingest stores events that arrived from outside the file watchers, applying
+// the same deduplication, redaction, git enrichment and project resolution.
+//
+// Unlike the file watchers, which will see the same file again on the next
+// poll, a pushed batch is gone if it is dropped — so a store failure is
+// returned rather than logged, letting the caller refuse the delivery.
+func (c *Collector) Ingest(ctx context.Context, events []models.PromptEvent) error {
+	return c.storeEvents(ctx, events)
+}
+
+// storeEvents enriches and persists events, skipping ones already seen. It
+// returns the first store error encountered, having attempted every event.
+func (c *Collector) storeEvents(ctx context.Context, events []models.PromptEvent) error {
+	var firstErr error
 	for i := range events {
 		e := &events[i]
 
@@ -285,13 +304,15 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 		// Redact secrets
 		e.Prompt = c.redact(e.Prompt)
 
-		// Enrich with git context if we have a working directory.
+		// Enrich with git context if we have a working directory. The remote is
+		// a property of the directory, but the branch is a property of the
+		// moment — so it is only filled in for sources that observed one.
 		if e.WorkingDir != "" && (e.GitRemote == "" || e.GitBranch == "") {
 			gi := kctx.GitContext(e.WorkingDir)
 			if e.GitRemote == "" {
 				e.GitRemote = gi.Remote
 			}
-			if e.GitBranch == "" {
+			if e.GitBranch == "" && e.RawSource != claude.SourceHistory {
 				e.GitBranch = gi.Branch
 			}
 		}
@@ -302,6 +323,9 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 		}
 
 		if err := c.store.InsertPromptEvent(ctx, e); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
 			c.log.Error("store insert", "err", err)
 			c.mu.Lock()
 			delete(c.seen, e.ID)
@@ -320,6 +344,8 @@ func (c *Collector) processFile(ctx context.Context, a agent.Adapter, path strin
 			}
 		}
 	}
+
+	return firstErr
 }
 
 // collectGlobs returns all (adapter, glob pattern) pairs from registered agents.
